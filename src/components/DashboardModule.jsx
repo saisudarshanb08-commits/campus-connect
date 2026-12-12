@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   AlertTriangle,
   PackageCheck,
@@ -18,6 +19,7 @@ export function DashboardModule({
   onViewMatchesForReport,
   onClaimReport,
 }) {
+  const reduceMotion = useReducedMotion();
   const totalLost = reports.filter((r) => r.type === 'Lost').length;
   const totalFound = reports.filter((r) => r.type === 'Found').length;
   const activeMatches = matches.length;
@@ -58,10 +60,17 @@ export function DashboardModule({
     <div className="space-y-6">
       {/* KPI Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {kpis.map((kpi) => {
+        {kpis.map((kpi, index) => {
           const Icon = kpi.icon;
           return (
-            <div key={kpi.label} className="saas-card p-5 hover:shadow-md transition">
+            <motion.div
+              key={kpi.label}
+              className="saas-card p-5 hover:shadow-md transition"
+              initial={reduceMotion ? false : { opacity: 0, y: 16 }}
+              whileInView={reduceMotion ? undefined : { opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.15 }}
+              transition={reduceMotion ? undefined : { duration: 0.32, delay: index * 0.06 }}
+            >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wider text-[#717171]">
                   {kpi.label}
@@ -72,7 +81,7 @@ export function DashboardModule({
               </div>
               <p className="text-3xl font-extrabold text-[#4D4D4D] mt-3">{kpi.value}</p>
               <p className="text-xs text-[#717171] mt-1">{kpi.sub}</p>
-            </div>
+            </motion.div>
           );
         })}
       </div>
@@ -121,10 +130,14 @@ export function DashboardModule({
         </div>
 
         <div className="divide-y divide-gray-100">
-          {recentFeed.map((item) => (
-            <div
+          {recentFeed.map((item, index) => (
+            <motion.div
               key={item.id}
               className="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#F5F7FA]/70 transition"
+              initial={reduceMotion ? false : { opacity: 0, y: 16 }}
+              whileInView={reduceMotion ? undefined : { opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.12 }}
+              transition={reduceMotion ? undefined : { duration: 0.32, delay: Math.min(index * 0.04, 0.24) }}
             >
               <div className="flex items-start gap-3.5 min-w-0">
                 {item.imageUrl ? (
@@ -182,7 +195,7 @@ export function DashboardModule({
                     </button>
                   )}
               </div>
-            </div>
+            </motion.div>
           ))}
         </div>
       </div>

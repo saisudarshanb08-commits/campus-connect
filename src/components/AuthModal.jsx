@@ -21,7 +21,6 @@ export function AuthModal({ isOpen, onClose, onSuccess }) {
     email: '',
     password: '',
     department: DEPARTMENTS[0],
-    role: 'Student',
   });
 
   if (!isOpen) return null;
@@ -34,17 +33,18 @@ export function AuthModal({ isOpen, onClose, onSuccess }) {
     e.preventDefault();
     setLoading(true);
     try {
+      let authenticatedUser;
       if (mode === 'login') {
-        const user = await loginUser({ email: form.email, password: form.password });
-        addToast(`Welcome back, ${user.fullName || user.email}!`);
+        authenticatedUser = await loginUser({ email: form.email, password: form.password });
+        addToast(`Welcome back, ${authenticatedUser.fullName || authenticatedUser.email}!`);
       } else {
         if (!form.fullName.trim() || !form.collegeId.trim()) {
           throw new Error('Please fill in your Full Name and College ID.');
         }
-        const user = await registerUser(form);
-        addToast(`Account created! Welcome to Campus Connect, ${user.fullName}.`);
+        authenticatedUser = await registerUser(form);
+        addToast(`Account created! Welcome to Campus Connect, ${authenticatedUser.fullName}.`);
       }
-      onSuccess?.();
+      onSuccess?.(authenticatedUser);
       onClose();
     } catch (err) {
       addToast(err.message || 'Authentication failed.', 'error');
@@ -56,9 +56,9 @@ export function AuthModal({ isOpen, onClose, onSuccess }) {
   const handleGoogleSignIn = async () => {
     setLoading(true);
     try {
-      await loginWithGoogle();
+      const authenticatedUser = await loginWithGoogle();
       addToast('Signed in with Google.');
-      onSuccess?.();
+      onSuccess?.(authenticatedUser);
       onClose();
     } catch (err) {
       addToast(err.message || 'Google sign-in failed.', 'error');
@@ -68,7 +68,7 @@ export function AuthModal({ isOpen, onClose, onSuccess }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#18191F]/50 backdrop-blur-sm">
+    <div className="dark-app fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#18191F]/70 backdrop-blur-sm">
       <div className="w-full max-w-lg bg-white rounded-lg shadow-xl border border-gray-100 overflow-hidden">
         {/* Header */}
         <div className="px-6 py-4 bg-[#F5F7FA] border-b border-gray-100 flex items-center justify-between">
@@ -145,7 +145,7 @@ export function AuthModal({ isOpen, onClose, onSuccess }) {
 
           <form onSubmit={handleSubmit} className="space-y-3.5">
             {mode === 'register' && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-[#4D4D4D] mb-1">
                     Full Name
@@ -230,20 +230,6 @@ export function AuthModal({ isOpen, onClose, onSuccess }) {
                         {dept}
                       </option>
                     ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#4D4D4D] mb-1">
-                    Role
-                  </label>
-                  <select
-                    name="role"
-                    value={form.role}
-                    onChange={handleChange}
-                    className="w-full px-3 py-2 rounded-md border border-gray-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#4CAF4F]"
-                  >
-                    <option value="Student">Student</option>
-                    <option value="Faculty">Faculty</option>
                   </select>
                 </div>
               </div>

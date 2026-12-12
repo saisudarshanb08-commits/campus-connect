@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   Search,
   LayoutGrid,
@@ -13,6 +14,7 @@ import { CATEGORIES, COLOURS, LOCATIONS } from '../constants/campusData';
 import { ColourSwatch, StatusBadge, TypeBadge } from './StatusBadge';
 
 export function ExplorerModule({ reports, onViewMatchesForReport, onClaimReport }) {
+  const reduceMotion = useReducedMotion();
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('All');
   const [categoryFilter, setCategoryFilter] = useState('All');
@@ -223,10 +225,14 @@ export function ExplorerModule({ reports, onViewMatchesForReport, onClaimReport 
         </div>
       ) : viewMode === 'grid' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {filtered.map((item) => (
-            <div
+          {filtered.map((item, index) => (
+            <motion.div
               key={item.id}
               className="saas-card p-5 hover:shadow-md transition flex flex-col justify-between"
+              initial={reduceMotion ? false : { opacity: 0, y: 16 }}
+              whileInView={reduceMotion ? undefined : { opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.12 }}
+              transition={reduceMotion ? undefined : { duration: 0.32, delay: Math.min(index * 0.045, 0.27) }}
             >
               <div>
                 <div className="flex items-center justify-between gap-2 mb-3">
@@ -287,15 +293,19 @@ export function ExplorerModule({ reports, onViewMatchesForReport, onClaimReport 
                     </button>
                   )}
               </div>
-            </div>
+            </motion.div>
           ))}
         </div>
       ) : (
         <div className="saas-card overflow-hidden divide-y divide-gray-100">
-          {filtered.map((item) => (
-            <div
+          {filtered.map((item, index) => (
+            <motion.div
               key={item.id}
               className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#F5F7FA]/70"
+              initial={reduceMotion ? false : { opacity: 0, y: 16 }}
+              whileInView={reduceMotion ? undefined : { opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.12 }}
+              transition={reduceMotion ? undefined : { duration: 0.32, delay: Math.min(index * 0.045, 0.27) }}
             >
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
@@ -336,7 +346,7 @@ export function ExplorerModule({ reports, onViewMatchesForReport, onClaimReport 
                     </button>
                   )}
               </div>
-            </div>
+            </motion.div>
           ))}
         </div>
       )}

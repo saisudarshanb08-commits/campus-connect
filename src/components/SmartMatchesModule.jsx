@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   Sparkles,
   Check,
@@ -13,20 +14,27 @@ import { ColourSwatch } from './StatusBadge';
 
 export function SmartMatchesModule({
   reports,
+  reporterUid,
   targetReportId,
   onClearTargetReport,
   onClaimMatch,
 }) {
+  const reduceMotion = useReducedMotion();
   const [showLowSimilarity, setShowLowSimilarity] = useState(false);
 
-  const matches = useMemo(
-    () =>
-      computeAllMatches(reports, {
+  const matches = useMemo(() => {
+    const allMatches = computeAllMatches(reports, {
         includeLow: showLowSimilarity,
         targetReportId,
-      }),
-    [reports, showLowSimilarity, targetReportId]
-  );
+      });
+    return reporterUid
+      ? allMatches.filter(
+          (match) =>
+            match.lostReport.reporterUid === reporterUid ||
+            match.foundReport.reporterUid === reporterUid
+        )
+      : allMatches;
+  }, [reports, reporterUid, showLowSimilarity, targetReportId]);
 
   return (
     <div className="space-y-5">
@@ -74,7 +82,7 @@ export function SmartMatchesModule({
         </div>
       ) : (
         <div className="space-y-4">
-          {matches.map((m) => {
+          {matches.map((m, index) => {
             const isStrong = m.score >= 80;
             const isPossible = m.score >= 60 && m.score < 80;
             const tierBadge = isStrong
@@ -91,9 +99,13 @@ export function SmartMatchesModule({
             const b = m.breakdown;
 
             return (
-              <div
+              <motion.div
                 key={m.id}
                 className="saas-card p-5 hover:shadow-md transition space-y-4"
+                initial={reduceMotion ? false : { opacity: 0, y: 16 }}
+                whileInView={reduceMotion ? undefined : { opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.12 }}
+                transition={reduceMotion ? undefined : { duration: 0.32, delay: Math.min(index * 0.05, 0.3) }}
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
@@ -118,9 +130,12 @@ export function SmartMatchesModule({
 
                 {/* Progress Bar */}
                 <div className="w-full h-2.5 bg-[#E8F5E9] rounded-full overflow-hidden">
-                  <div
+                  <motion.div
                     className={`h-full rounded-full transition-all duration-500 ${barColor}`}
-                    style={{ width: `${m.score}%` }}
+                    initial={reduceMotion ? false : { width: 0 }}
+                    whileInView={reduceMotion ? undefined : { width: `${m.score}%` }}
+                    viewport={{ once: true }}
+                    transition={reduceMotion ? undefined : { duration: 0.75, delay: 0.15 }}
                   />
                 </div>
 
@@ -207,7 +222,7 @@ export function SmartMatchesModule({
                     </div>
                   </div>
                 </div>
-              </div>
+              </motion.div>
             );
           })}
         </div>

@@ -47,7 +47,7 @@ export function ToastProvider({ children }) {
           return (
             <div
               key={toast.id}
-              className={`pointer-events-auto flex items-start gap-3 rounded-xl border p-3.5 shadow-lg backdrop-blur-sm transition-all ${styles}`}
+              className={`dark-toast pointer-events-auto flex items-start gap-3 rounded-xl border p-3.5 shadow-lg backdrop-blur-sm transition-all ${styles}`}
             >
               <Icon className={`w-5 h-5 shrink-0 mt-0.5 ${iconColor}`} />
               <p className="text-sm font-medium flex-1 leading-snug">{toast.message}</p>

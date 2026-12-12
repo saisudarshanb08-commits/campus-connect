@@ -5,26 +5,18 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function verified() {
-      return signedIn() && request.auth.token.email_verified == true;
-    }
-
     function authorizedAdmin() {
       return signedIn() && request.auth.token.email == 'saisudarshanb08@gmail.com';
     }
 
     function verifiedAdmin() {
-      return verified()
-        && authorizedAdmin()
-        && request.auth.token.adminOtpVerified == true
-        && request.auth.token.adminOtpExpiresAt > request.time.toMillis() / 1000
-        && request.auth.token.adminOtpAuthTime == request.auth.token.auth_time;
+      return authorizedAdmin() && request.auth.token.email_verified == true;
     }
 
     function validProfileRole(role) {
       return authorizedAdmin()
         ? role == 'Admin'
-        : role in ['Student', 'Faculty'];
+        : role == 'Student';
     }
 
     function claimForItem(itemId) {
@@ -56,9 +48,7 @@ service cloud.firestore {
         && (
           request.resource.data.role == resource.data.role
           || (authorizedAdmin() && request.resource.data.role == 'Admin')
-          || (!authorizedAdmin()
-            && resource.data.role == 'Admin'
-            && request.resource.data.role == 'Student')
+          || (!authorizedAdmin() && request.resource.data.role == 'Student')
         )
         && validProfileRole(request.resource.data.role)
         && request.resource.data.verified == request.auth.token.email_verified
@@ -78,23 +68,21 @@ service cloud.firestore {
     }
 
     match /items/{itemId} {
-      allow read: if verified();
-      allow create: if verified()
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.reporterEmail == request.auth.token.email
+        && request.resource.data.reportedBy
+          == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.fullName
+        && request.resource.data.reporterId
+          == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.usn;
+      allow update: if signedIn()
         && (
-          verifiedAdmin()
-          || (
-            request.resource.data.reporterUid == request.auth.uid
-            && request.resource.data.reporterEmail == request.auth.token.email
-            && request.resource.data.reportedBy
-              == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.fullName
-            && request.resource.data.reporterId
-              == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.usn
-            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.verified == true
-          )
-        );
-      allow update: if verified()
-        && (
-          verifiedAdmin()
+          (verifiedAdmin()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status',
+              'claimId'
+            ]))
           || (
             resource.data.reporterUid == request.auth.uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
@@ -109,24 +97,14 @@ service cloud.firestore {
     }
 
     match /claims/{claimId} {
-      allow read: if verified()
+      allow read: if signedIn()
         && (
           resource.data.claimantUid == request.auth.uid
           || verifiedAdmin()
         );
-      allow create: if verifiedAdmin()
-        || (verified()
+      allow create: if signedIn()
         && request.resource.data.claimantUid == request.auth.uid
         && request.resource.data.claimantEmail == request.auth.token.email
-        && request.resource.data.claimantVerified == true
-        && request.resource.data.claimantName
-          == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.fullName
-        && request.resource.data.claimantCollegeId
-          == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.usn
-        && request.resource.data.claimantDepartment
-          == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.department
-        && request.resource.data.claimantUsn
-          == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.usn
         && request.resource.data.claimantUsn.matches('^[A-Z0-9][A-Z0-9-]{3,19}$')
         && request.resource.data.status == 'Pending'
         && request.resource.data.verificationProof is string
@@ -138,22 +116,22 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/items/$(request.resource.data.foundReportId)).data.status
           in ['Open', 'Potential Match']
         && get(/databases/$(database)/documents/items/$(request.resource.data.foundReportId)).data.reporterUid
-          != request.auth.uid);
+          != request.auth.uid;
       allow update: if verifiedAdmin()
-        && (
-          request.resource.data.status == 'Pending'
-          || (
-            request.resource.data.status in ['Approved', 'Rejected']
-            && request.resource.data.verifiedBy
-              == 'Sai Sudarshan B (saisudarshanb08@gmail.com)'
-            && request.resource.data.verifiedAt == request.time
-          )
-        );
+        && resource.data.status == 'Pending'
+        && request.resource.data.status in ['Approved', 'Rejected']
+        && request.resource.data.verifiedBy
+          == 'Sai Sudarshan B (saisudarshanb08@gmail.com)'
+        && request.resource.data.verifiedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status',
+          'rejectionReason',
+          'verifiedBy',
+          'verifiedAt',
+          'resolvedAt'
+        ]);
       allow delete: if false;
     }
 
-    match /admin_otps/{email} {
-      allow read, write: if false;
-    }
   }
 }

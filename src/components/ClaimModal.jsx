@@ -15,6 +15,7 @@ export function ClaimModal({
   const { addToast } = useToast();
   const [selectedLostId, setSelectedLostId] = useState(lostReport?.id || '');
   const [proof, setProof] = useState('');
+  const [claimantUsn, setClaimantUsn] = useState(user?.usn || '');
   const [dateLost, setDateLost] = useState('');
   const [timeLost, setTimeLost] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -34,8 +35,8 @@ export function ClaimModal({
       addToast('Enter the date and approximate time the item was lost.', 'error');
       return;
     }
-    if (!user?.verified || !user?.usn) {
-      addToast('A verified profile with your College ID is required to claim an item.', 'error');
+    if (!/^[A-Za-z0-9][A-Za-z0-9-]{3,19}$/.test(claimantUsn.trim())) {
+      addToast('Enter a valid College USN / Student ID to claim an item.', 'error');
       return;
     }
     if (foundReport.reporterUid === user.uid) {
@@ -49,11 +50,11 @@ export function ClaimModal({
         foundReportId: foundReport.id,
         lostReportId: selectedLostId || null,
         matchScore: matchScore ?? null,
-        claimantName: user.fullName,
-        claimantCollegeId: user.usn,
+        claimantName: user.fullName || user.email,
+        claimantCollegeId: claimantUsn.trim().toUpperCase(),
         claimantEmail: user.email,
         claimantDepartment: user.department,
-        claimantUsn: user.usn,
+        claimantUsn: claimantUsn.trim().toUpperCase(),
         dateLost,
         timeLost,
         verificationProof: proof.trim(),
@@ -148,9 +149,19 @@ export function ClaimModal({
               />
             </label>
           </div>
-          <div className="rounded-md border border-gray-100 bg-[#F5F7FA] px-3 py-2 text-xs text-[#4D4D4D]">
-            Verified College ID / USN: <strong>{user?.usn || 'Profile required'}</strong>
-          </div>
+          <label className="block text-xs font-semibold text-[#4D4D4D]">
+            College ID / USN *
+            <input
+              required
+              minLength={4}
+              maxLength={20}
+              pattern="[A-Za-z0-9][A-Za-z0-9-]{3,19}"
+              value={claimantUsn}
+              onChange={(event) => setClaimantUsn(event.target.value.toUpperCase())}
+              placeholder="e.g. 1BM25AD001"
+              className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#4CAF4F]"
+            />
+          </label>
 
           <div>
             <label className="block text-xs font-semibold text-[#4D4D4D] mb-1">
@@ -177,7 +188,7 @@ export function ClaimModal({
             </button>
             <button
               type="submit"
-              disabled={submitting || !user?.verified || !user?.usn || foundReport.reporterUid === user?.uid}
+              disabled={submitting || foundReport.reporterUid === user?.uid}
               className="px-5 py-2 rounded-md bg-[#4CAF4F] hover:bg-[#388E3C] text-white text-xs font-semibold shadow-sm transition disabled:opacity-60"
             >
               {submitting ? 'Submitting...' : 'Submit Claim for Verification'}

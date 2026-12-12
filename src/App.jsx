@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   logoutUser,
   onAuthChange,
@@ -17,18 +17,13 @@ import { SmartMatchesModule } from './components/SmartMatchesModule';
 import { AdminModule } from './components/AdminModule';
 import { AnalyticsModule } from './components/AnalyticsModule';
 import { ClaimModal } from './components/ClaimModal';
-import {
-  AdminVerificationGate,
-  StudentProfileRequired,
-  VerificationRequired,
-} from './components/SecurityGates';
+import { AdminVerificationGate } from './components/SecurityGates';
 import { ADMIN_EMAIL } from './services/firebase';
 
 function CampusConnectApp() {
   const { addToast } = useToast();
   const [user, setUser] = useState(null);
-  const lastAuthUid = useRef(null);
-  const [adminOtpVerified, setAdminOtpVerified] = useState(false);
+  const [studentPreview, setStudentPreview] = useState(false);
   const [authReady, setAuthReady] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [reports, setReports] = useState([]);
@@ -58,13 +53,12 @@ function CampusConnectApp() {
         : null;
       setUser(secureUser);
       setAuthReady(true);
-      const currentUid = secureUser?.uid || null;
-      if (lastAuthUid.current !== currentUid) {
-        lastAuthUid.current = currentUid;
-        setAdminOtpVerified(Boolean(secureUser?.adminOtpVerified));
-      }
-      if (secureUser && secureUser.role !== 'Admin') {
-        setActiveTab((prev) => (prev === 'admin' ? 'dashboard' : prev));
+      if (secureUser?.role === 'Admin') {
+        setStudentPreview(false);
+        setActiveTab('dashboard');
+      } else if (secureUser) {
+        setStudentPreview(false);
+        setActiveTab('explorer');
       }
     }, (error) => {
       addToast(error.message || 'Could not load your account profile.', 'error');
@@ -76,16 +70,7 @@ function CampusConnectApp() {
   }, [addToast]);
 
   useEffect(() => {
-    if (user?.role !== 'Admin' || !user.adminOtpVerified || !user.adminOtpExpiresAt) {
-      return undefined;
-    }
-    const expiresIn = Math.max(0, user.adminOtpExpiresAt * 1000 - Date.now());
-    const timeout = window.setTimeout(() => setAdminOtpVerified(false), expiresIn);
-    return () => window.clearTimeout(timeout);
-  }, [user?.uid, user?.role, user?.adminOtpVerified, user?.adminOtpExpiresAt]);
-
-  useEffect(() => {
-    if (!user?.verified) {
+    if (!user) {
       setReports([]);
       setClaims([]);
       return undefined;
@@ -94,14 +79,34 @@ function CampusConnectApp() {
       addToast(error.message || 'Could not load live campus data.', 'error');
     };
     const unsubReports = subscribeReports(setReports, handleSubscriptionError);
-    const unsubClaims = subscribeClaims(setClaims, user, handleSubscriptionError);
+    const subscriptionUser = studentPreview && user.role === 'Admin'
+      ? { ...user, role: 'Student' }
+      : user;
+    const unsubClaims = subscribeClaims(setClaims, subscriptionUser, handleSubscriptionError);
     return () => {
       unsubReports?.();
       unsubClaims?.();
     };
-  }, [user?.uid, user?.verified, user?.role, user?.adminOtpVerified, addToast]);
+  }, [user?.uid, user?.role, studentPreview, addToast]);
+
+  const interfaceUser = studentPreview && user?.role === 'Admin'
+    ? { ...user, role: 'Student' }
+    : user;
 
   const smartMatches = useMemo(() => computeAllMatches(reports), [reports]);
+  const myReports = useMemo(
+    () => reports.filter((report) => report.reporterUid === interfaceUser?.uid),
+    [reports, interfaceUser?.uid]
+  );
+  const myMatches = useMemo(
+    () =>
+      smartMatches.filter(
+        (match) =>
+          match.lostReport.reporterUid === interfaceUser?.uid ||
+          match.foundReport.reporterUid === interfaceUser?.uid
+      ),
+    [smartMatches, interfaceUser?.uid]
+  );
   const pendingClaimsCount = useMemo(
     () => claims.filter((c) => c.status === 'Pending').length,
     [claims]
@@ -113,18 +118,18 @@ function CampusConnectApp() {
         (r) =>
           r.type === 'Lost' &&
           r.status !== 'Recovered' &&
-          (!user ||
-            r.reporterUid === user.uid ||
-            r.reporterEmail === user.email ||
-            r.reportedBy === user.fullName)
+          (!interfaceUser ||
+            r.reporterUid === interfaceUser.uid ||
+            r.reporterEmail === interfaceUser.email ||
+            r.reportedBy === interfaceUser.fullName)
       ),
-    [reports, user]
+    [reports, interfaceUser]
   );
 
   const handleLogout = async () => {
     try {
       await logoutUser();
-      setAdminOtpVerified(false);
+      setStudentPreview(false);
       setActiveTab('dashboard');
       addToast('Signed out of Campus Connect.', 'info');
     } catch (error) {
@@ -132,9 +137,19 @@ function CampusConnectApp() {
     }
   };
 
+  const handleAuthenticatedUser = (authenticatedUser) => {
+    const isAdmin = authenticatedUser?.email?.toLowerCase() === ADMIN_EMAIL;
+    setUser({
+      ...authenticatedUser,
+      role: isAdmin ? 'Admin' : 'Student',
+    });
+    setStudentPreview(false);
+    setActiveTab(isAdmin ? 'dashboard' : 'explorer');
+  };
+
   const handleViewMatchesForReport = (reportId) => {
     setTargetMatchReportId(reportId);
-    setActiveTab('matches');
+    setActiveTab(interfaceUser?.role === 'Admin' ? 'matches' : 'activity');
   };
 
   const openClaimModal = (foundReport, lostReport = null, matchScore = null) => {
@@ -155,7 +170,7 @@ function CampusConnectApp() {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F5F7FA] text-sm font-semibold text-[#717171]">
+      <div className="dark-app min-h-screen flex items-center justify-center text-sm font-semibold text-[#717171]">
         Loading Campus Connect...
       </div>
     );
@@ -172,64 +187,48 @@ function CampusConnectApp() {
         <AuthModal
           isOpen={authModalOpen}
           onClose={() => setAuthModalOpen(false)}
-          onSuccess={() => setActiveTab('dashboard')}
+          onSuccess={handleAuthenticatedUser}
         />
       </>
     );
   }
 
-  if (!user.verified) {
-    return (
-      <VerificationRequired
-        user={user}
-        onVerified={(profile) => setUser(profile)}
-      />
-    );
-  }
-
-  if (user.role === 'Student' && !user.usn) {
-    return (
-      <StudentProfileRequired
-        user={user}
-        onComplete={(profile) => setUser(profile)}
-      />
-    );
-  }
-
-  if (user.role === 'Admin' && !adminOtpVerified) {
+  if (user.role === 'Admin' && !user.verified && !studentPreview) {
     return (
       <AdminVerificationGate
-        user={user}
+        user={interfaceUser}
         onLogout={handleLogout}
-        onVerified={(authorization) => {
-          setAdminOtpVerified(true);
-          setUser((current) => ({
-            ...current,
-            adminOtpVerified: true,
-            adminOtpExpiresAt: authorization?.expiresAt || current.adminOtpExpiresAt,
-          }));
+        onStudentPreview={() => {
+          setStudentPreview(true);
+          setActiveTab('explorer');
         }}
       />
     );
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F5F7FA]">
+    <div className="dark-app min-h-screen flex flex-col">
       <TopBar
         activeTab={activeTab}
         setActiveTab={(tab) => {
           if (tab !== 'matches') setTargetMatchReportId(null);
           setActiveTab(tab);
         }}
-        user={user}
+        user={interfaceUser}
         onLogout={handleLogout}
         pendingClaimsCount={pendingClaimsCount}
-        smartMatchCount={smartMatches.length}
+        smartMatchCount={interfaceUser.role === 'Admin' ? smartMatches.length : myMatches.length}
+        isAdminAccount={user.role === 'Admin'}
+        isStudentPreview={studentPreview}
+        onToggleStudentView={() => {
+          setStudentPreview((current) => !current);
+          setActiveTab(studentPreview ? 'dashboard' : 'explorer');
+        }}
         onQuickReport={() => setActiveTab('report')}
       />
 
       <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">
-        {activeTab === 'dashboard' && (
+        {activeTab === 'dashboard' && interfaceUser.role === 'Admin' && (
           <DashboardModule
             reports={reports}
             matches={smartMatches}
@@ -241,7 +240,7 @@ function CampusConnectApp() {
 
         {activeTab === 'report' && (
           <ReportFormModule
-            user={user}
+            user={interfaceUser}
             reports={reports}
             onReportCreated={(newId) => handleViewMatchesForReport(newId)}
           />
@@ -258,6 +257,7 @@ function CampusConnectApp() {
         {activeTab === 'matches' && (
           <SmartMatchesModule
             reports={reports}
+            reporterUid={interfaceUser.role === 'Admin' ? undefined : interfaceUser.uid}
             targetReportId={targetMatchReportId}
             onClearTargetReport={() => setTargetMatchReportId(null)}
             onClaimMatch={(found, lost, score) =>
@@ -266,12 +266,37 @@ function CampusConnectApp() {
           />
         )}
 
-        {activeTab === 'admin' && user.role === 'Admin' && adminOtpVerified && (
+        {activeTab === 'activity' && interfaceUser.role !== 'Admin' && (
+          <div className="space-y-6">
+            <DashboardModule
+              reports={myReports}
+              matches={myMatches}
+              onNavigate={(tab) => setActiveTab(tab === 'matches' ? 'activity' : tab)}
+              onViewMatchesForReport={handleViewMatchesForReport}
+              onClaimReport={(found) => openClaimModal(found)}
+            />
+            <SmartMatchesModule
+              reports={reports}
+              reporterUid={interfaceUser.uid}
+              targetReportId={targetMatchReportId}
+              onClearTargetReport={() => setTargetMatchReportId(null)}
+              onClaimMatch={(found, lost, score) => openClaimModal(found, lost, score)}
+            />
+          </div>
+        )}
+
+        {activeTab === 'admin' && user.role === 'Admin' && !studentPreview && (
           <AdminModule reports={reports} claims={claims} />
         )}
 
-        {activeTab === 'analytics' && <AnalyticsModule reports={reports} />}
+        {activeTab === 'analytics' && interfaceUser.role === 'Admin' && <AnalyticsModule reports={reports} />}
       </main>
+
+      {studentPreview && user.role === 'Admin' && (
+        <div className="fixed bottom-4 right-4 z-40 rounded-lg border border-[#A5D6A7] bg-white p-3 text-xs font-semibold text-[#4D4D4D] shadow-lg">
+          Student view preview is active.
+        </div>
+      )}
 
       <ClaimModal
         isOpen={claimModalState.isOpen}
@@ -286,7 +311,7 @@ function CampusConnectApp() {
         foundReport={claimModalState.foundReport}
         lostReport={claimModalState.lostReport}
         matchScore={claimModalState.matchScore}
-        user={user}
+        user={interfaceUser}
         userLostReports={userLostReports}
       />
     </div>

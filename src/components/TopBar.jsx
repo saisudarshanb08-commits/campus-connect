@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   Leaf,
   LayoutDashboard,
@@ -19,34 +20,45 @@ export function TopBar({
   pendingClaimsCount,
   smartMatchCount,
   onQuickReport,
+  isAdminAccount,
+  isStudentPreview,
+  onToggleStudentView,
 }) {
-  const isAdmin = user?.role === 'Admin';
+  const reduceMotion = useReducedMotion();
+  const isAdmin = isAdminAccount && !isStudentPreview;
 
-  const tabs = [
-    { id: 'dashboard', label: 'Dashboard & Live Feed', icon: LayoutDashboard },
-    { id: 'report', label: 'Report Lost / Found', icon: PlusCircle },
-    {
-      id: 'matches',
-      label: 'Smart Matches',
-      icon: Sparkles,
-      badge: smartMatchCount > 0 ? smartMatchCount : null,
-    },
-    { id: 'explorer', label: 'Search & Filter', icon: Search },
-    { id: 'analytics', label: 'Analytics', icon: BarChart3 },
-    ...(isAdmin
-      ? [
-          {
-            id: 'admin',
-            label: 'Admin Verification Panel',
-            icon: ShieldCheck,
-            badge: pendingClaimsCount > 0 ? pendingClaimsCount : null,
-          },
-        ]
-      : []),
-  ];
+  const tabs = isAdmin
+    ? [
+        { id: 'dashboard', label: 'Dashboard & Live Feed', icon: LayoutDashboard },
+        { id: 'report', label: 'Report Lost / Found', icon: PlusCircle },
+        {
+          id: 'matches',
+          label: 'Smart Matches',
+          icon: Sparkles,
+          badge: smartMatchCount > 0 ? smartMatchCount : null,
+        },
+        { id: 'explorer', label: 'Search & Filter', icon: Search },
+        { id: 'analytics', label: 'Analytics', icon: BarChart3 },
+        {
+          id: 'admin',
+          label: 'Admin Verification Panel',
+          icon: ShieldCheck,
+          badge: pendingClaimsCount > 0 ? pendingClaimsCount : null,
+        },
+      ]
+    : [
+        { id: 'explorer', label: 'Browse & Search', icon: Search },
+        { id: 'report', label: 'Report Lost / Found', icon: PlusCircle },
+        {
+          id: 'activity',
+          label: 'My Activity & Matches',
+          icon: Sparkles,
+          badge: smartMatchCount > 0 ? smartMatchCount : null,
+        },
+      ];
 
   return (
-    <header className="bg-white border-b border-gray-200 sticky top-0 z-30">
+    <header className="workspace-topbar sticky top-0 z-30">
       {/* Primary Top Bar */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
         <div className="flex items-center gap-2.5">
@@ -64,6 +76,17 @@ export function TopBar({
         </div>
 
         <div className="flex items-center gap-3">
+          {isAdminAccount && (
+            <motion.button
+              type="button"
+              onClick={onToggleStudentView}
+              className="px-3 py-2 rounded-md border border-[#A5D6A7] text-xs font-semibold text-[#2E7D32] hover:bg-[#F5F7FA] transition"
+              whileHover={reduceMotion ? undefined : { scale: 1.02 }}
+              whileTap={reduceMotion ? undefined : { scale: 0.98 }}
+            >
+              {isStudentPreview ? 'Back to Admin View' : 'Switch to Student View'}
+            </motion.button>
+          )}
           <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-md bg-[#F5F7FA] border border-gray-200 text-xs">
             <span className="font-bold text-[#4D4D4D]">{user?.fullName}</span>
             <span className="px-2 py-0.5 rounded bg-[#E8F5E9] text-[#2E7D32] font-semibold text-[11px]">
@@ -71,12 +94,14 @@ export function TopBar({
             </span>
           </div>
 
-          <button
+          <motion.button
             onClick={onQuickReport}
-            className="px-3.5 py-2 rounded-md bg-[#4CAF4F] hover:bg-[#388E3C] text-white text-xs font-semibold shadow-sm transition"
+            className="btn-primary px-3.5 py-2 rounded-md text-xs font-semibold shadow-sm"
+            whileHover={reduceMotion ? undefined : { scale: 1.02 }}
+            whileTap={reduceMotion ? undefined : { scale: 0.98 }}
           >
             + Report Item
-          </button>
+          </motion.button>
 
           <button
             onClick={onLogout}
@@ -90,21 +115,27 @@ export function TopBar({
       </div>
 
       {/* Sub-Tab Bar */}
-      <div className="bg-white border-t border-gray-100">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-1 overflow-x-auto">
+      <div className="workspace-tabbar">
+        <div className="workspace-tabs max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-1 overflow-x-auto">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
             return (
-              <button
+              <motion.button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center gap-2 px-3.5 py-3 text-xs sm:text-sm font-semibold border-b-2 whitespace-nowrap transition ${
-                  active
-                    ? 'border-[#4CAF4F] text-[#4CAF4F]'
-                    : 'border-transparent text-[#717171] hover:text-[#4D4D4D]'
-                }`}
+                className={`workspace-tab inline-flex items-center gap-2 px-3.5 py-3 text-xs sm:text-sm font-semibold whitespace-nowrap transition ${active ? 'is-active' : ''}`}
+                whileHover={reduceMotion ? undefined : { scale: 1.02 }}
+                whileTap={reduceMotion ? undefined : { scale: 0.98 }}
+                aria-current={active ? 'page' : undefined}
               >
+                {active && (
+                  <motion.span
+                    className="workspace-tab-indicator"
+                    layoutId="workspace-tab-indicator"
+                    transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                  />
+                )}
                 <Icon className="w-4 h-4 shrink-0" />
                 <span>{tab.label}</span>
                 {tab.badge !== null && tab.badge !== undefined && (
@@ -118,7 +149,7 @@ export function TopBar({
                     {tab.badge}
                   </span>
                 )}
-              </button>
+              </motion.button>
             );
           })}
         </div>

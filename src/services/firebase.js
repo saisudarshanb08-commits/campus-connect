@@ -6,8 +6,6 @@ import {
   GoogleAuthProvider,
   signInWithPopup,
   getIdToken,
-  getIdTokenResult,
-  sendEmailVerification,
   reload,
   sendSignInLinkToEmail,
   isSignInWithEmailLink,
@@ -30,7 +28,6 @@ import {
   where,
   serverTimestamp,
 } from 'firebase/firestore';
-import { getFunctions, httpsCallable } from 'firebase/functions';
 import { getSeedReports, getSeedClaims } from './seedData';
 
 export const ADMIN_EMAIL = 'saisudarshanb08@gmail.com';
@@ -65,13 +62,11 @@ export const isFirebaseConfigured = Boolean(
 let app = null;
 let auth = null;
 let db = null;
-let functions = null;
 
 if (isFirebaseConfigured) {
   app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
   auth = getAuth(app);
   db = getFirestore(app);
-  functions = getFunctions(app);
 }
 
 // === LocalStorage Fallback Keys ===
@@ -125,17 +120,13 @@ function requireFirebaseAuth() {
 
 function profileForAuthUser(fbUser, profile = {}) {
   const isAdmin = fbUser.email?.toLowerCase() === ADMIN_EMAIL;
-  const role = isAdmin
-    ? 'Admin'
-    : profile.role === 'Faculty'
-      ? 'Faculty'
-      : 'Student';
+  const role = isAdmin ? 'Admin' : 'Student';
 
   return {
     ...profile,
     uid: fbUser.uid,
     email: fbUser.email || '',
-    fullName: isAdmin ? ADMIN_NAME : profile.fullName || fbUser.displayName || '',
+    fullName: isAdmin ? ADMIN_NAME : profile.fullName || fbUser.displayName || fbUser.email || '',
     role,
     collegeId: profile.collegeId || profile.usn || '',
     usn: profile.usn || profile.collegeId || '',
@@ -149,11 +140,16 @@ async function getOrCreateProfile(fbUser) {
   const snap = await getDoc(userRef);
   const profile = profileForAuthUser(fbUser, snap.exists() ? snap.data() : {});
   const { email, fullName, role, verified } = profile;
-  const profileData = { uid: fbUser.uid, email, role, verified };
-  if (fullName) profileData.fullName = fullName;
-  if (profile.collegeId) profileData.collegeId = profile.collegeId;
-  if (profile.usn) profileData.usn = profile.usn;
-  if (profile.department) profileData.department = profile.department;
+  const profileData = {
+    uid: fbUser.uid,
+    email,
+    fullName,
+    role,
+    verified,
+    collegeId: profile.collegeId,
+    usn: profile.usn,
+    department: profile.department,
+  };
   await setDoc(
     userRef,
     {
@@ -169,23 +165,23 @@ async function getOrCreateProfile(fbUser) {
 export function onAuthChange(callback, onError = (error) => console.error(error)) {
   if (isFirebaseConfigured && auth && db) {
     return onAuthStateChanged(auth, async (fbUser) => {
+      if (isAdminEmailLink()) {
+        try {
+          callback(await completeAdminEmailLink());
+        } catch (error) {
+          console.error('[Campus Connect] Failed to complete the admin email link.', error);
+          onError(error);
+          callback(null);
+        }
+        return;
+      }
       if (!fbUser) {
         callback(null);
         return;
       }
       try {
         const profile = await getOrCreateProfile(fbUser);
-        const token = await getIdTokenResult(fbUser);
-        const adminOtpExpiresAt = Number(token.claims.adminOtpExpiresAt || 0);
-        callback({
-          ...profile,
-          adminOtpVerified:
-            profile.role === 'Admin' &&
-            token.claims.adminOtpVerified === true &&
-            token.claims.adminOtpAuthTime === token.claims.auth_time &&
-            adminOtpExpiresAt > Date.now() / 1000,
-          adminOtpExpiresAt,
-        });
+        callback(profile);
       } catch (error) {
         console.error('[Campus Connect] Failed to load the authenticated profile.', error);
         onError(error);
@@ -203,7 +199,6 @@ export async function registerUser({
   email,
   password,
   department,
-  role,
 }) {
   requireFirebaseAuth();
   const normalizedEmail = email.trim().toLowerCase();
@@ -229,12 +224,11 @@ export async function registerUser({
     usn: isAdmin ? '' : normalizedUsn,
     email: normalizedEmail,
     department: isAdmin ? 'Campus Administration' : department,
-    role: isAdmin ? 'Admin' : role === 'Faculty' ? 'Faculty' : 'Student',
+    role: isAdmin ? 'Admin' : 'Student',
     verified: false,
     createdAt: serverTimestamp(),
   };
   await setDoc(doc(db, 'users', cred.user.uid), profile);
-  await sendEmailVerification(cred.user);
   return profile;
 }
 
@@ -252,125 +246,51 @@ export async function loginWithGoogle() {
   return getOrCreateProfile(credential.user);
 }
 
-export async function refreshEmailVerification() {
-  requireFirebaseAuth();
-  if (!auth.currentUser) throw new Error('Please sign in again to continue.');
-  await reload(auth.currentUser);
-  await getIdToken(auth.currentUser, true);
-  return getOrCreateProfile(auth.currentUser);
-}
-
-export async function resendVerificationEmail() {
-  requireFirebaseAuth();
-  if (!auth.currentUser) throw new Error('Please sign in again to resend the verification email.');
-  await sendEmailVerification(auth.currentUser);
-}
-
-export async function completeStudentProfile({ fullName, usn, department }) {
-  requireFirebaseAuth();
-  const currentUser = auth.currentUser;
-  if (!currentUser) throw new Error('Please sign in again to complete your student profile.');
-  if (!fullName.trim()) throw new Error('Full name is required.');
-  const normalizedUsn = usn.trim().toUpperCase();
-  if (!isValidCollegeId(normalizedUsn)) {
-    throw new Error('Enter a valid College USN / Student ID (4–20 letters, numbers, or hyphens).');
-  }
-  await updateDoc(doc(db, 'users', currentUser.uid), {
-    fullName: fullName.trim(),
-    collegeId: normalizedUsn,
-    usn: normalizedUsn,
-    department,
-  });
-  return getOrCreateProfile(currentUser);
-}
-
-function hasEmailJsConfig() {
-  return Boolean(
-    import.meta.env.VITE_EMAILJS_SERVICE_ID &&
-      import.meta.env.VITE_EMAILJS_TEMPLATE_ID &&
-      import.meta.env.VITE_EMAILJS_PUBLIC_KEY
-  );
-}
-
-async function sendAdminEmailLink() {
-  const challenge = await httpsCallable(functions, 'beginAdminEmailLink')({});
-  try {
-    await sendSignInLinkToEmail(auth, ADMIN_EMAIL, {
-      url: window.location.origin,
-      handleCodeInApp: true,
-    });
-  } catch (error) {
-    await httpsCallable(functions, 'cancelAdminEmailLink')({});
-    throw error;
-  }
-  window.sessionStorage.setItem('cc_admin_email_link', ADMIN_EMAIL);
-  return { method: 'email-link', expiresAt: challenge.data.expiresAt };
-}
-
 export async function requestAdminVerification(email) {
   requireFirebaseAuth();
   if (email?.toLowerCase() !== ADMIN_EMAIL || auth.currentUser?.email?.toLowerCase() !== ADMIN_EMAIL) {
     throw new Error('Admin verification is only available to the authorized administrator.');
   }
-
-  if (hasEmailJsConfig()) {
-    try {
-      const response = await httpsCallable(functions, 'requestAdminOtp')({
-        serviceId: import.meta.env.VITE_EMAILJS_SERVICE_ID,
-        templateId: import.meta.env.VITE_EMAILJS_TEMPLATE_ID,
-        publicKey: import.meta.env.VITE_EMAILJS_PUBLIC_KEY,
-      });
-      return { method: 'otp', expiresAt: response.data.expiresAt };
-    } catch (otpError) {
-      try {
-        return {
-          ...(await sendAdminEmailLink()),
-          fallbackReason: `Email OTP could not be sent (${otpError.message}). A Firebase email link was requested instead.`,
-        };
-      } catch (linkError) {
-        throw new Error(
-          `OTP delivery failed: ${otpError.message}. Firebase email-link fallback failed: ${linkError.message}`
-        );
-      }
-    }
-  }
-
-  return sendAdminEmailLink();
-}
-
-export async function verifyAdminOtp(email, enteredCode) {
-  requireFirebaseAuth();
-  if (email?.toLowerCase() !== ADMIN_EMAIL || auth.currentUser?.email?.toLowerCase() !== ADMIN_EMAIL) {
-    throw new Error('Admin verification is only available to the authorized administrator.');
-  }
-  const response = await httpsCallable(functions, 'verifyAdminOtp')({ code: enteredCode });
-  await getIdToken(auth.currentUser, true);
-  return response.data;
+  await sendSignInLinkToEmail(auth, ADMIN_EMAIL, {
+    url: window.location.origin,
+    handleCodeInApp: true,
+  });
+  window.localStorage.setItem('emailForSignIn', ADMIN_EMAIL);
+  return { method: 'email-link' };
 }
 
 export function isAdminEmailLink() {
   return Boolean(auth && isSignInWithEmailLink(auth, window.location.href));
 }
 
-export async function completeAdminEmailLink(email) {
+let adminEmailLinkPromise = null;
+
+export async function completeAdminEmailLink() {
   requireFirebaseAuth();
   if (!isSignInWithEmailLink(auth, window.location.href)) {
-    throw new Error('Open the verification link in this browser before continuing.');
+    throw new Error('The current URL is not a Firebase email sign-in link.');
   }
-  const normalizedEmail = (email || window.sessionStorage.getItem('cc_admin_email_link') || '').trim().toLowerCase();
-  if (normalizedEmail !== ADMIN_EMAIL) {
-    throw new Error('Enter the authorized admin email address to complete verification.');
+  if (adminEmailLinkPromise) {
+    return adminEmailLinkPromise;
   }
-  const credential = await signInWithEmailLink(auth, normalizedEmail, window.location.href);
-  if (credential.user.email?.toLowerCase() !== ADMIN_EMAIL) {
-    throw new Error('The email link does not belong to the authorized administrator.');
+  const linkUrl = window.location.href;
+  adminEmailLinkPromise = (async () => {
+    const storedEmail = window.localStorage.getItem('emailForSignIn');
+    const email = storedEmail?.trim().toLowerCase() === ADMIN_EMAIL ? storedEmail : ADMIN_EMAIL;
+    const credential = await signInWithEmailLink(auth, email, linkUrl);
+    if (credential.user.email?.toLowerCase() !== ADMIN_EMAIL) {
+      throw new Error('The email link does not belong to the authorized administrator.');
+    }
+    window.history.replaceState({}, document.title, '/');
+    window.localStorage.removeItem('emailForSignIn');
+    await getIdToken(credential.user, true);
+    return getOrCreateProfile(credential.user);
+  })();
+  try {
+    return await adminEmailLinkPromise;
+  } finally {
+    adminEmailLinkPromise = null;
   }
-  const response = await httpsCallable(functions, 'verifyAdminEmailLink')({});
-  await getIdToken(credential.user, true);
-  window.sessionStorage.removeItem('cc_admin_email_link');
-  window.history.replaceState({}, document.title, window.location.pathname);
-  const profile = await getOrCreateProfile(credential.user);
-  return { ...profile, adminOtpVerified: true, adminOtpExpiresAt: response.data.expiresAt };
 }
 
 export async function logoutUser() {
@@ -413,12 +333,9 @@ function generateReportId(type, existingReports) {
 
 export async function createReport(reportData) {
   requireFirebaseAuth();
-  if (!auth.currentUser?.emailVerified) {
-    throw new Error('Verify your email address before creating a report.');
-  }
   const profileSnap = await getDoc(doc(db, 'users', auth.currentUser.uid));
-  if (!profileSnap.exists() || profileSnap.data().verified !== true) {
-    throw new Error('A verified Firestore profile is required to create a report.');
+  if (!profileSnap.exists()) {
+    throw new Error('Your account profile is missing. Sign out and sign in again.');
   }
   const profile = profileSnap.data();
   const prefix = reportData.type === 'Lost' ? 'L' : 'F';
@@ -467,7 +384,7 @@ export async function deleteReport(reportId) {
 
 export function subscribeClaims(callback, user, onError = () => {}) {
   if (isFirebaseConfigured && db) {
-    if (user?.role === 'Admin' && !user.adminOtpVerified) {
+    if (user?.role === 'Admin' && !user.verified) {
       callback([]);
       return () => {};
     }
@@ -493,16 +410,15 @@ export function subscribeClaims(callback, user, onError = () => {}) {
 
 export async function createClaim(claimData) {
   requireFirebaseAuth();
-  if (!auth.currentUser?.emailVerified) {
-    throw new Error('Verify your email address before submitting a claim.');
-  }
   if (!claimData.foundReportId || !claimData.verificationProof?.trim() || claimData.verificationProof.trim().length < 20) {
     throw new Error('Add private identifying proof that is at least 20 characters long.');
   }
   if (!claimData.dateLost || !claimData.timeLost) {
     throw new Error('Enter the date and approximate time the item was lost.');
   }
-  if (!claimData.claimantUsn) throw new Error('Your verified student ID is missing from your profile.');
+  if (!isValidCollegeId(claimData.claimantUsn || '')) {
+    throw new Error('Enter a valid College USN / Student ID before submitting your claim.');
+  }
   const itemSnap = await getDoc(doc(db, 'items', claimData.foundReportId));
   if (!itemSnap.exists()) throw new Error('This found item is no longer available.');
   if (itemSnap.data().reporterUid === auth.currentUser.uid) {
