@@ -28,28 +28,24 @@ export function DashboardModule({
       label: 'Total Lost Reports',
       value: totalLost,
       icon: AlertTriangle,
-      iconBg: 'bg-rose-50 text-rose-600',
       sub: `${reports.filter((r) => r.type === 'Lost' && r.status !== 'Recovered').length} active`,
     },
     {
       label: 'Total Found Reports',
       value: totalFound,
       icon: PackageCheck,
-      iconBg: 'bg-indigo-50 text-indigo-600',
       sub: `${reports.filter((r) => r.type === 'Found' && r.status !== 'Recovered').length} awaiting owner`,
     },
     {
       label: 'Active Smart Matches',
       value: activeMatches,
       icon: Sparkles,
-      iconBg: 'bg-amber-50 text-amber-600',
       sub: `${matches.filter((m) => m.score >= 80).length} strong (80%+)`,
     },
     {
       label: 'Items Recovered',
       value: recoveredCount,
       icon: CheckCircle2,
-      iconBg: 'bg-emerald-50 text-emerald-600',
       sub: 'Verified & returned',
     },
   ];
@@ -65,20 +61,17 @@ export function DashboardModule({
         {kpis.map((kpi) => {
           const Icon = kpi.icon;
           return (
-            <div
-              key={kpi.label}
-              className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:shadow-md transition"
-            >
+            <div key={kpi.label} className="saas-card p-5 hover:shadow-md transition">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#717171]">
                   {kpi.label}
                 </span>
-                <div className={`p-2.5 rounded-xl ${kpi.iconBg}`}>
+                <div className="p-2.5 rounded-md bg-[#E8F5E9] text-[#4CAF4F]">
                   <Icon className="w-5 h-5" />
                 </div>
               </div>
-              <p className="text-3xl font-extrabold text-slate-900 mt-3">{kpi.value}</p>
-              <p className="text-xs text-slate-500 mt-1">{kpi.sub}</p>
+              <p className="text-3xl font-extrabold text-[#4D4D4D] mt-3">{kpi.value}</p>
+              <p className="text-xs text-[#717171] mt-1">{kpi.sub}</p>
             </div>
           );
         })}
@@ -86,24 +79,25 @@ export function DashboardModule({
 
       {/* Top Smart Matches Highlight Banner */}
       {matches.length > 0 && (
-        <div className="bg-gradient-to-r from-indigo-600 to-emerald-600 rounded-2xl p-5 text-white shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rounded-lg bg-white border border-[#A5D6A7] p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3.5">
-            <div className="p-2.5 rounded-xl bg-white/15 shrink-0">
-              <Sparkles className="w-6 h-6 text-emerald-200" />
+            <div className="p-2.5 rounded-md bg-[#E8F5E9] text-[#4CAF4F] shrink-0">
+              <Sparkles className="w-6 h-6" />
             </div>
             <div>
-              <h2 className="text-base font-bold">
+              <h2 className="text-base font-bold text-[#4D4D4D]">
                 {matches.length} Smart Match{matches.length > 1 ? 'es' : ''} Detected Across Campus
               </h2>
-              <p className="text-xs text-indigo-100 mt-0.5">
-                Top match: <strong>{matches[0].lostReport.itemName}</strong> ↔{' '}
-                <strong>{matches[0].foundReport.itemName}</strong> ({matches[0].score}% score)
+              <p className="text-xs text-[#717171] mt-0.5">
+                Top match: <strong className="text-[#4D4D4D]">{matches[0].lostReport.itemName}</strong>{' '}
+                ↔ <strong className="text-[#4D4D4D]">{matches[0].foundReport.itemName}</strong> (
+                <span className="text-[#2E7D32] font-bold">{matches[0].score}% score</span>)
               </p>
             </div>
           </div>
           <button
             onClick={() => onNavigate('matches')}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-indigo-700 text-xs font-bold hover:bg-indigo-50 transition shrink-0 self-start sm:self-center"
+            className="btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs shrink-0 self-start sm:self-center"
           >
             Review Smart Matches
             <ArrowRight className="w-4 h-4" />
@@ -112,55 +106,55 @@ export function DashboardModule({
       )}
 
       {/* Recent Activity Feed */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+      <div className="saas-card overflow-hidden">
+        <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
           <div>
-            <h2 className="text-base font-bold text-slate-900">Recent Lost &amp; Found Feed</h2>
-            <p className="text-xs text-slate-500">Latest reports submitted across campus blocks</p>
+            <h2 className="text-base font-bold text-[#4D4D4D]">Recent Lost &amp; Found Feed</h2>
+            <p className="text-xs text-[#717171]">Latest reports submitted across campus blocks</p>
           </div>
           <button
             onClick={() => onNavigate('explorer')}
-            className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 inline-flex items-center gap-1"
+            className="text-xs font-semibold text-[#4CAF4F] hover:text-[#388E3C] inline-flex items-center gap-1"
           >
             View All <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
 
-        <div className="divide-y divide-slate-100">
+        <div className="divide-y divide-gray-100">
           {recentFeed.map((item) => (
             <div
               key={item.id}
-              className="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50/70 transition"
+              className="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#F5F7FA]/70 transition"
             >
               <div className="flex items-start gap-3.5 min-w-0">
                 {item.imageUrl ? (
                   <img
                     src={item.imageUrl}
                     alt={item.itemName}
-                    className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0"
+                    className="w-12 h-12 rounded-md object-cover border border-gray-200 shrink-0"
                   />
                 ) : (
-                  <div className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-xs font-bold text-slate-500 shrink-0">
+                  <div className="w-12 h-12 rounded-md bg-[#E8F5E9] border border-[#A5D6A7]/40 flex items-center justify-center text-xs font-bold text-[#2E7D32] shrink-0">
                     {item.id}
                   </div>
                 )}
 
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-mono font-bold text-slate-400">{item.id}</span>
+                    <span className="text-xs font-mono font-bold text-[#717171]">{item.id}</span>
                     <TypeBadge type={item.type} />
                     <StatusBadge status={item.status} />
                   </div>
-                  <h3 className="text-sm font-bold text-slate-900 mt-1 truncate">
+                  <h3 className="text-sm font-bold text-[#4D4D4D] mt-1 truncate">
                     {item.itemName}
                   </h3>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1 text-xs text-slate-500">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1 text-xs text-[#717171]">
                     <span className="inline-flex items-center gap-1">
-                      <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                      <MapPin className="w-3.5 h-3.5 text-[#4CAF4F]" />
                       {item.location}
                     </span>
                     <span className="inline-flex items-center gap-1">
-                      <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                      <Calendar className="w-3.5 h-3.5 text-[#4CAF4F]" />
                       {item.date}
                     </span>
                     <ColourSwatch colourName={item.colour} />
@@ -172,7 +166,7 @@ export function DashboardModule({
                 {item.status !== 'Recovered' && (
                   <button
                     onClick={() => onViewMatchesForReport(item.id)}
-                    className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
+                    className="btn-secondary px-3 py-1.5 text-xs"
                   >
                     View Matches
                   </button>
@@ -181,7 +175,7 @@ export function DashboardModule({
                   (item.status === 'Open' || item.status === 'Potential Match') && (
                     <button
                       onClick={() => onClaimReport(item)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition"
+                      className="btn-primary inline-flex items-center gap-1 px-3 py-1.5 text-xs"
                     >
                       <ShieldCheck className="w-3.5 h-3.5" />
                       Claim

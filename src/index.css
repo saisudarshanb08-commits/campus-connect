@@ -6,10 +6,23 @@
   body {
     font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
       sans-serif;
+    background-color: #F5F7FA;
+    color: #4D4D4D;
   }
 }
 
-/* Custom subtle scrollbars */
+@layer components {
+  .saas-card {
+    @apply bg-white border border-gray-100 shadow-sm rounded-lg;
+  }
+  .btn-primary {
+    @apply bg-[#4CAF4F] hover:bg-[#388E3C] text-white font-semibold rounded-md transition shadow-sm;
+  }
+  .btn-secondary {
+    @apply bg-[#E8F5E9] hover:bg-[#d7eed9] text-[#2E7D32] font-semibold rounded-md transition;
+  }
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;

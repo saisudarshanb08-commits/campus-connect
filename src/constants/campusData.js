@@ -44,35 +44,8 @@ export const DEPARTMENTS = [
 ];
 
 export const STATUS_STYLES = {
-  Open: 'bg-slate-100 text-slate-700 border-slate-200',
-  'Potential Match': 'bg-amber-50 text-amber-700 border-amber-200',
-  'Claim Pending': 'bg-indigo-50 text-indigo-700 border-indigo-200',
-  Recovered: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-};
-
-export const DEMO_USERS = {
-  Student: {
-    uid: 'demo-student-01',
-    fullName: 'Aarav Sharma',
-    collegeId: '1BM25AD001',
-    email: 'aarav.ad25@campus.edu',
-    department: 'AI & Data Science',
-    role: 'Student',
-  },
-  Faculty: {
-    uid: 'demo-faculty-01',
-    fullName: 'Dr. Meera Nair',
-    collegeId: 'FAC-CSE-014',
-    email: 'meera.nair@campus.edu',
-    department: 'Computer Science & Engineering',
-    role: 'Faculty',
-  },
-  Admin: {
-    uid: 'demo-admin-01',
-    fullName: 'Rajesh Kulkarni',
-    collegeId: 'ADM-SEC-002',
-    email: 'security.admin@campus.edu',
-    department: 'Campus Administration',
-    role: 'Admin',
-  },
+  Open: 'bg-gray-100 text-[#4D4D4D] border-gray-200',
+  'Potential Match': 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7]',
+  'Claim Pending': 'bg-amber-50 text-amber-800 border-amber-200',
+  Recovered: 'bg-[#4CAF4F]/15 text-[#2E7D32] border-[#4CAF4F]/40',
 };

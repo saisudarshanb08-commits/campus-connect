@@ -25,16 +25,11 @@ export function Sidebar({
   const isAdmin = user?.role === 'Admin';
 
   const navItems = [
-    { id: 'dashboard', label: 'Dashboard & Feed', icon: LayoutDashboard },
+    { id: 'dashboard', label: 'Overview & Feed', icon: LayoutDashboard },
     { id: 'report', label: 'Report Lost / Found', icon: PlusCircle },
+    { id: 'matches', label: 'Smart Matches', icon: Sparkles, badge: smartMatchCount > 0 ? smartMatchCount : null, badgeColor: 'bg-[#E5B84B] text-[#1D3C3B]' },
     { id: 'explorer', label: 'Search Explorer', icon: Search },
-    {
-      id: 'matches',
-      label: 'Smart Matches',
-      icon: Sparkles,
-      badge: smartMatchCount > 0 ? smartMatchCount : null,
-      badgeColor: 'bg-emerald-500 text-white',
-    },
+    { id: 'analytics', label: 'Analytics', icon: BarChart3 },
     ...(isAdmin
       ? [
           {
@@ -42,12 +37,10 @@ export function Sidebar({
             label: 'Admin Verification',
             icon: ShieldCheck,
             badge: pendingClaimsCount > 0 ? pendingClaimsCount : null,
-            badgeColor: 'bg-amber-500 text-white',
-            adminAccent: true,
+            badgeColor: 'bg-[#E5B84B] text-[#1D3C3B]',
           },
         ]
       : []),
-    { id: 'analytics', label: 'Campus Analytics', icon: BarChart3 },
   ];
 
   const handleSelect = (id) => {
@@ -57,51 +50,36 @@ export function Sidebar({
 
   return (
     <>
-      {/* Mobile overlay */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 bg-slate-900/50 z-40 lg:hidden"
+          className="fixed inset-0 bg-[#1D3C3B]/50 backdrop-blur-sm z-40 lg:hidden"
           onClick={() => setMobileOpen(false)}
         />
       )}
 
       <aside
-        className={`fixed lg:static inset-y-0 left-0 z-50 w-64 flex flex-col transition-transform duration-200 ${
+        className={`fixed lg:static inset-y-0 left-0 z-50 w-68 lg:w-64 flex flex-col transition-transform duration-200 ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-        } ${
-          isAdmin
-            ? 'bg-slate-950 text-slate-100 border-r border-slate-800'
-            : 'bg-white text-slate-800 border-r border-slate-200'
-        }`}
+        } bg-[#1D3C3B] text-white border-r border-white/10`}
       >
         {/* Brand Header */}
-        <div
-          className={`h-16 px-5 flex items-center justify-between border-b ${
-            isAdmin ? 'border-slate-800' : 'border-slate-100'
-          }`}
-        >
+        <div className="h-16 px-5 flex items-center justify-between border-b border-white/10">
           <div className="flex items-center gap-2.5">
-            <div
-              className={`w-9 h-9 rounded-xl flex items-center justify-center ${
-                isAdmin ? 'bg-amber-500 text-slate-950' : 'bg-indigo-600 text-white'
-              }`}
-            >
+            <div className="w-9 h-9 rounded-full bg-[#E5B84B] text-[#1D3C3B] flex items-center justify-center shadow-sm">
               <Compass className="w-5 h-5" />
             </div>
             <div>
-              <p className="text-sm font-bold leading-tight">Campus Connect</p>
-              <p
-                className={`text-[11px] font-medium ${
-                  isAdmin ? 'text-amber-400' : 'text-slate-400'
-                }`}
-              >
-                {isAdmin ? 'Admin Security Console' : 'Lost & Found Portal'}
+              <p className="text-sm font-extrabold leading-tight tracking-tight">
+                Campus Connect
+              </p>
+              <p className="text-[11px] font-medium text-[#D1E1DF]">
+                {isAdmin ? 'Admin Security Console' : 'Smart Lost & Found'}
               </p>
             </div>
           </div>
           <button
             onClick={() => setMobileOpen(false)}
-            className="lg:hidden p-1 rounded-lg hover:bg-slate-100/10"
+            className="lg:hidden p-1.5 rounded-full hover:bg-white/10"
             aria-label="Close navigation"
           >
             <X className="w-5 h-5" />
@@ -109,27 +87,20 @@ export function Sidebar({
         </div>
 
         {/* Navigation Links */}
-        <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
+        <nav className="flex-1 p-3.5 space-y-1.5 overflow-y-auto">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
-
-            let btnClass = '';
-            if (isAdmin) {
-              btnClass = active
-                ? 'bg-amber-500 text-slate-950 font-semibold shadow-sm'
-                : 'text-slate-300 hover:bg-slate-800/80 hover:text-white';
-            } else {
-              btnClass = active
-                ? 'bg-indigo-50 text-indigo-700 font-semibold'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900';
-            }
 
             return (
               <button
                 key={item.id}
                 onClick={() => handleSelect(item.id)}
-                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm transition ${btnClass}`}
+                className={`w-full flex items-center justify-between px-4 py-2.5 rounded-full text-xs sm:text-sm transition ${
+                  active
+                    ? 'bg-[#E5B84B] text-[#1D3C3B] font-extrabold shadow-sm'
+                    : 'text-[#D1E1DF] hover:bg-white/10 hover:text-white font-semibold'
+                }`}
               >
                 <span className="flex items-center gap-3">
                   <Icon className="w-4 h-4 shrink-0" />
@@ -137,7 +108,9 @@ export function Sidebar({
                 </span>
                 {item.badge !== null && item.badge !== undefined && (
                   <span
-                    className={`px-2 py-0.5 text-[11px] font-bold rounded-full ${item.badgeColor}`}
+                    className={`px-2 py-0.5 text-[11px] font-extrabold rounded-full ${
+                      active ? 'bg-[#1D3C3B] text-white' : item.badgeColor
+                    }`}
                   >
                     {item.badge}
                   </span>
@@ -148,54 +121,34 @@ export function Sidebar({
         </nav>
 
         {/* User Footer */}
-        <div
-          className={`p-3 border-t ${
-            isAdmin ? 'border-slate-800' : 'border-slate-100'
-          }`}
-        >
-          <div
-            className={`px-3 py-2.5 rounded-xl mb-2 ${
-              isAdmin ? 'bg-slate-900' : 'bg-slate-50'
-            }`}
-          >
+        <div className="p-3.5 border-t border-white/10 space-y-2.5">
+          <div className="p-3.5 rounded-2xl bg-[#2A4E4C]/80 border border-white/10">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-bold truncate">{user?.fullName}</p>
+              <p className="text-xs font-extrabold truncate text-white">{user?.fullName}</p>
               <span
-                className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full ${
                   isAdmin
-                    ? 'bg-amber-500/20 text-amber-300'
-                    : 'bg-indigo-100 text-indigo-700'
+                    ? 'bg-[#E5B84B] text-[#1D3C3B]'
+                    : 'bg-white/15 text-[#E2ECEB]'
                 }`}
               >
                 {user?.role}
               </span>
             </div>
-            <p
-              className={`text-[11px] truncate mt-0.5 ${
-                isAdmin ? 'text-slate-400' : 'text-slate-500'
-              }`}
-            >
+            <p className="text-[11px] text-[#D1E1DF] truncate mt-1">
               {user?.collegeId} • {user?.department}
             </p>
-            <p
-              className={`text-[10px] mt-1 ${
-                isAdmin ? 'text-slate-500' : 'text-slate-400'
-              }`}
-            >
-              {isFirebaseConfigured ? '● Firebase Connected' : '● Local Demo Mode'}
+            <p className="text-[10px] text-[#D1E1DF]/80 mt-1.5">
+              {isFirebaseConfigured ? '● Firebase Cloud Synced' : '● Firebase setup required'}
             </p>
           </div>
 
           <button
             onClick={onLogout}
-            className={`w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition ${
-              isAdmin
-                ? 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700'
-            }`}
+            className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-full text-xs font-bold text-[#D1E1DF] hover:bg-white/10 hover:text-white transition border border-white/10"
           >
             <LogOut className="w-4 h-4" />
-            Sign Out
+            Sign Out to Showcase
           </button>
         </div>
       </aside>

@@ -1,0 +1,159 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function verified() {
+      return signedIn() && request.auth.token.email_verified == true;
+    }
+
+    function authorizedAdmin() {
+      return signedIn() && request.auth.token.email == 'saisudarshanb08@gmail.com';
+    }
+
+    function verifiedAdmin() {
+      return verified()
+        && authorizedAdmin()
+        && request.auth.token.adminOtpVerified == true
+        && request.auth.token.adminOtpExpiresAt > request.time.toMillis() / 1000
+        && request.auth.token.adminOtpAuthTime == request.auth.token.auth_time;
+    }
+
+    function validProfileRole(role) {
+      return authorizedAdmin()
+        ? role == 'Admin'
+        : role in ['Student', 'Faculty'];
+    }
+
+    function claimForItem(itemId) {
+      let claimPath = /databases/$(database)/documents/claims/$(request.resource.data.claimId);
+      return request.resource.data.claimId is string
+        && exists(claimPath)
+        && getAfter(claimPath).data.claimantUid == request.auth.uid
+        && (
+          getAfter(claimPath).data.foundReportId == itemId
+          || getAfter(claimPath).data.lostReportId == itemId
+        );
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn()
+        && (request.auth.uid == uid || authorizedAdmin());
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && validProfileRole(request.resource.data.role)
+        && request.resource.data.verified == request.auth.token.email_verified
+        && (
+          request.resource.data.role != 'Admin'
+          || request.resource.data.fullName == 'Sai Sudarshan B'
+        );
+      allow update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.email == resource.data.email
+        && (
+          request.resource.data.role == resource.data.role
+          || (authorizedAdmin() && request.resource.data.role == 'Admin')
+          || (!authorizedAdmin()
+            && resource.data.role == 'Admin'
+            && request.resource.data.role == 'Student')
+        )
+        && validProfileRole(request.resource.data.role)
+        && request.resource.data.verified == request.auth.token.email_verified
+        && (
+          request.resource.data.role != 'Admin'
+          || request.resource.data.fullName == 'Sai Sudarshan B'
+        )
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'fullName',
+          'role',
+          'collegeId',
+          'usn',
+          'department',
+          'verified'
+        ]);
+      allow delete: if false;
+    }
+
+    match /items/{itemId} {
+      allow read: if verified();
+      allow create: if verified()
+        && (
+          verifiedAdmin()
+          || (
+            request.resource.data.reporterUid == request.auth.uid
+            && request.resource.data.reporterEmail == request.auth.token.email
+            && request.resource.data.reportedBy
+              == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.fullName
+            && request.resource.data.reporterId
+              == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.usn
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.verified == true
+          )
+        );
+      allow update: if verified()
+        && (
+          verifiedAdmin()
+          || (
+            resource.data.reporterUid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          )
+          || (
+            request.resource.data.status == 'Claim Pending'
+            && claimForItem(itemId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'claimId'])
+          )
+        );
+      allow delete: if verifiedAdmin();
+    }
+
+    match /claims/{claimId} {
+      allow read: if verified()
+        && (
+          resource.data.claimantUid == request.auth.uid
+          || verifiedAdmin()
+        );
+      allow create: if verifiedAdmin()
+        || (verified()
+        && request.resource.data.claimantUid == request.auth.uid
+        && request.resource.data.claimantEmail == request.auth.token.email
+        && request.resource.data.claimantVerified == true
+        && request.resource.data.claimantName
+          == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.fullName
+        && request.resource.data.claimantCollegeId
+          == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.usn
+        && request.resource.data.claimantDepartment
+          == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.department
+        && request.resource.data.claimantUsn
+          == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.usn
+        && request.resource.data.claimantUsn.matches('^[A-Z0-9][A-Z0-9-]{3,19}$')
+        && request.resource.data.status == 'Pending'
+        && request.resource.data.verificationProof is string
+        && request.resource.data.verificationProof.size() >= 20
+        && request.resource.data.dateLost is string
+        && request.resource.data.dateLost.size() > 0
+        && request.resource.data.timeLost is string
+        && request.resource.data.timeLost.size() > 0
+        && get(/databases/$(database)/documents/items/$(request.resource.data.foundReportId)).data.status
+          in ['Open', 'Potential Match']
+        && get(/databases/$(database)/documents/items/$(request.resource.data.foundReportId)).data.reporterUid
+          != request.auth.uid);
+      allow update: if verifiedAdmin()
+        && (
+          request.resource.data.status == 'Pending'
+          || (
+            request.resource.data.status in ['Approved', 'Rejected']
+            && request.resource.data.verifiedBy
+              == 'Sai Sudarshan B (saisudarshanb08@gmail.com)'
+            && request.resource.data.verifiedAt == request.time
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /admin_otps/{email} {
+      allow read, write: if false;
+    }
+  }
+}

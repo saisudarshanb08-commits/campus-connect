@@ -1,41 +1,38 @@
 # Campus Connect – Smart Lost & Found Management System
 
-A full-stack campus Lost & Found web application built with **React (Vite)**, **Tailwind CSS**, **Lucide Icons**, **Recharts**, and **Firebase (Authentication + Cloud Firestore)** with an automatic **LocalStorage Demo Mode** fallback when Firebase environment variables are not configured.
+Campus Connect is a React/Vite lost-and-found application using Firebase Authentication and Cloud Firestore for student profiles, reports, claims, and live campus updates.
 
-## Key Features
+## Features
 
-- **Role-Based Authentication & 1-Click Demo Login:** Supports `Student`, `Faculty`, and `Admin` roles with College ID, Department, and instant demo login buttons.
-- **Dashboard & Live Feed:** Real-time KPI cards (Total Lost, Total Found, Active Smart Matches, Items Recovered) and live activity feed.
-- **Dual Lost / Found Reporting:** `L-xxx` and `F-xxx` forms with image URL or compressed local image upload, triggering instant Smart Matching.
-- **Search & Multi-Filter Explorer:** Real-time search + filters for Type, Category, Colour, Campus Location, Date Range, and Status with Grid/List view toggle.
-- **100-Point Smart Matching Engine (`src/services/matchingEngine.js`):**
-  - Item Name Similarity (30 pts — token overlap + Dice bigram similarity)
-  - Category Match (20 pts)
-  - Colour Match (20 pts)
-  - Campus Location Match (20 pts)
-  - Date Proximity (10 pts — 10 pts same day, -2 pts/day)
-- **Ownership Claim & Admin Verification Console:** Private verification proof submitted by claimants and reviewed side-by-side by Campus Security Admins (`Approve & Mark Recovered`, `Reject Claim`, `Delete Report`, `Reset Demo Data`).
-- **Campus Analytics Dashboard (Recharts):** 4 interactive charts covering lost categories, campus location hotspots, monthly Lost vs. Found trends, and item recovery rates.
+- Email/password and Google Authentication with verified-email gating.
+- Student profiles require a college USN / student ID and department.
+- The only Admin account is `saisudarshanb08@gmail.com`, displayed as **Sai Sudarshan B**.
+- Admin actions require a six-digit email OTP (EmailJS) or Firebase email-link verification. A verified-admin custom claim expires after five minutes and is required by Firestore rules for report deletion, claim decisions, and data reset.
+- Live Lost/Found items are stored in Firestore `items`; private ownership claims are stored in `claims`.
+- Claims require private proof, the lost date/time, and verified profile details. A user cannot claim their own found-item report.
 
-## Quick Start
+## Local Setup
 
-```bash
-npm install
-npm run dev
-```
+1. Copy `.env.example` to `.env` and add the Firebase web app settings.
+2. In Firebase Console, enable Email/Password and Google providers. Enable email-link sign-in if you plan to use the admin fallback.
+3. Configure Firestore and deploy its rules and the admin-verification callable functions:
 
-The app runs immediately in **LocalStorage Demo Mode** with preloaded realistic campus data (8 lost items, 8 found items including 3 high-scoring matching pairs, and 2 pending claims).
-
-## Optional Firebase Setup
-
-1. Copy `.env.example` to `.env`:
    ```bash
-   cp .env.example .env
-   ```
-2. Fill in your Firebase project keys (`VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`).
-3. Enable **Email/Password** authentication and **Cloud Firestore** in your Firebase Console.
-4. Build and deploy to Firebase Hosting:
-   ```bash
+   npm install
    npm run build
-   firebase deploy
+   firebase deploy --only firestore:rules,functions
    ```
+
+4. Start the frontend:
+
+   ```bash
+   npm run dev
+   ```
+
+The authentication and reporting flows require Firebase configuration; there is no local-storage authentication bypass.
+
+## Optional Admin OTP Delivery
+
+Set `VITE_EMAILJS_SERVICE_ID`, `VITE_EMAILJS_TEMPLATE_ID`, and `VITE_EMAILJS_PUBLIC_KEY` in `.env` to deliver the six-digit OTP through EmailJS. The EmailJS template should address `to_email` and can use `to_name`, `otp_code`, and `expires_in_minutes`.
+
+When these settings are omitted, the app requests a Firebase email sign-in link as the second verification step. Admin OTP records are server-written and inaccessible to clients; callable functions issue the short-lived custom claim that Firestore rules require.
